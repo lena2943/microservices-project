@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    configs:
+      - source: nginx_config
+        target: /etc/nginx/nginx.conf
+    depends_on:
+      - main-service
+      - user-service
+      - order-service
+    networks:
+      - microservices-network
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+      restart_policy:
+        condition: on-failure
+
+  main-service:
+    image: lena2943/main-service:latest
+    environment:
+      - USER_SERVICE_URL=http://user-service:5001
+      - ORDER_SERVICE_URL=http://order-service:5002
+    depends_on:
+      - user-service
+      - order-service
+    networks:
+      - microservices-network
+    deploy:
+      replicas: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+      restart_policy:
+        condition: on-failure
+
+  user-service:
+    image: lena2943/user-service:latest
+    environment:
+      - PORT=5001
+    networks:
+      - microservices-network
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+      restart_policy:
+        condition: on-failure
+
+  order-service:
+    image: lena2943/order-service:latest
+    environment:
+      - PORT=5002
+    networks:
+      - microservices-network
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+      restart_policy:
+        condition: on-failure
+
+networks:
+  microservices-network:
+    driver: overlay
+
+configs:
+  nginx_config:
+    file: ./nginx/nginx.conf
